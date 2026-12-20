@@ -17,6 +17,7 @@ export function addButton(
   };
   draw(false);
   const text = scene.add.text(0, 0, label, { fontFamily: FONT_DISPLAY_STACK, fontSize: `${Math.min(30, h * 0.5)}px`, color: hex(COLORS.ink) }).setOrigin(0.5);
+  if (text.width > w - 24) text.setScale((w - 24) / text.width);
   const hit = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
   const box = scene.add.container(x, y, [g, text, hit]);
   hit.on('pointerdown', () => { draw(true); text.y = 3; });

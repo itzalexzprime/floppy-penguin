@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { appStorage } from '../save/storage';
 import { COLORS, FONT_BODY_STACK, FONT_DISPLAY_STACK, hex } from '../theme';
 import type { Mode } from '../save/types';
-import { applyCompletion, loadSave, writeSave } from '../save';
+import { applyCompletion, clearRun, loadSave, saveRun, writeSave, type RunSave } from '../save';
 import { getLevel, summitPlatform } from '../game/level/zones';
 import { LEVEL_WIDTH } from '../game/level/validate';
 import type { Hazard, Platform, Zone } from '../game/level/types';
@@ -29,12 +29,13 @@ import type { PlayerInfo, ServerMsg } from '../net/protocol';
 import type { WinData } from './WinScene';
 
 export type CoopConfig = { net: NetClient; selfId: string; isHost: boolean; players: PlayerInfo[]; ropy: boolean };
-export type GameData = { mode?: Mode; coop?: CoopConfig };
+export type GameData = { mode?: Mode; coop?: CoopConfig; resume?: boolean };
 
 const CRUMBLE_DELAY_MS = 400;
 const CRUMBLE_FALL_MS = 4000;
 const PX_PER_METER = 40;
 const SNAPSHOT_MS = 50;
+const AUTOSAVE_MS = 2000;
 const SOLO_ID = 'me';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -76,6 +77,9 @@ export class GameScene extends Phaser.Scene {
   private lastSnapshotAt = 0;
   private inputSeq = 0;
   private leaving = false;
+  private resume = false;
+  private lastSafe: { x: number; y: number } | null = null;
+  private lastAutosave = 0;
 
   constructor() {
     super('Game');
@@ -92,6 +96,9 @@ export class GameScene extends Phaser.Scene {
   init(data: GameData): void {
     this.mode = data.mode ?? 'normal';
     this.coop = data.coop ?? null;
+    this.resume = data.resume === true;
+    this.lastSafe = null;
+    this.lastAutosave = 0;
     this.selfId = this.coop?.selfId ?? SOLO_ID;
     this.crumbling = new Set();
     this.platformGfx = new Map();
@@ -125,9 +132,11 @@ export class GameScene extends Phaser.Scene {
     this.spray = new Spray(this);
     this.buildWalls(top);
 
+    const saved = !this.coop && this.resume ? loadSave(appStorage).runs[this.mode] : null;
     this.spawnPlayers();
-    this.startedAt = this.time.now;
+    this.startedAt = this.time.now - (saved?.elapsedMs ?? 0);
     this.setupRuns();
+    this.startSolo(saved);
 
     this.ropeGfx = this.add.graphics().setDepth(19);
     this.aimGfx = this.add.graphics().setDepth(15);
@@ -182,6 +191,38 @@ export class GameScene extends Phaser.Scene {
       if (this.isGuest) this.interps.set(info.id, new Interpolator(100));
     });
     this.penguin = this.players.get(this.selfId)!;
+  }
+
+  /** Solo only: pick up a saved climb, or wipe the old save when a new climb starts. */
+  private startSolo(saved: RunSave | null): void {
+    if (this.coop) return;
+    if (saved) {
+      this.penguin.teleport(saved.x, saved.y);
+      this.runs.get(SOLO_ID)?.reachZone(saved.zone);
+      this.lastSafe = { x: saved.x, y: saved.y };
+    } else if (!this.resume) {
+      writeSave(appStorage, clearRun(loadSave(appStorage), this.mode));
+    }
+    const flush = () => this.saveNow();
+    this.game.events.on(Phaser.Core.Events.HIDDEN, flush);
+    window.addEventListener('pagehide', flush);
+    this.events.once('shutdown', () => {
+      flush();
+      this.game.events.off(Phaser.Core.Events.HIDDEN, flush);
+      window.removeEventListener('pagehide', flush);
+    });
+  }
+
+  /** Saves the last spot where the penguin stood still enough to be grounded. */
+  private saveNow(): void {
+    const run = this.runs.get(SOLO_ID);
+    if (this.coop || this.won || !this.lastSafe || !run) return;
+    writeSave(appStorage, saveRun(loadSave(appStorage), this.mode, {
+      x: this.lastSafe.x,
+      y: this.lastSafe.y,
+      zone: run.zoneReached,
+      elapsedMs: Math.max(0, this.time.now - this.startedAt),
+    }));
   }
 
   private setupRuns(): void {
@@ -588,6 +629,13 @@ export class GameScene extends Phaser.Scene {
 
     for (const p of this.players.values()) {
       p.update(now, p === this.penguin && p.grounded(now) ? chargeFrac : 0);
+    }
+    if (!this.coop && !this.won && this.penguin.grounded(now)) {
+      this.lastSafe = { x: this.penguin.x, y: this.penguin.y };
+      if (now - this.lastAutosave > AUTOSAVE_MS) {
+        this.lastAutosave = now;
+        this.saveNow();
+      }
     }
     if (!this.isGuest) {
       this.applyGusts();

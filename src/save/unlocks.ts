@@ -12,6 +12,7 @@ export function applyCompletion(save: SaveData, mode: Mode, timeMs: number): Sav
     hats: ALL_HATS,
     skins: mode === 'hardcore' ? ALL_SKINS : save.skins,
     best: { ...save.best, [mode]: best },
+    runs: { ...save.runs, [mode]: null },
   };
 }
 

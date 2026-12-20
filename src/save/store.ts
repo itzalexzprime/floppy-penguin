@@ -1,4 +1,4 @@
-import type { HatId, SaveData, SkinId } from './types';
+import type { HatId, RunSave, SaveData, SkinId } from './types';
 import { sanitizeUsername } from './username';
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -16,11 +16,23 @@ export function defaultSave(): SaveData {
     skins: ['classic'],
     equipped: { hat: null, skin: 'classic' },
     best: { normal: null, hardcore: null },
+    runs: { normal: null, hardcore: null },
   };
 }
 
 const onlyKnown = <T extends string>(value: unknown, known: readonly T[]): T[] =>
   Array.isArray(value) ? known.filter((k) => value.includes(k)) : [];
+
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+function parseRun(v: unknown): RunSave | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const r = v as Record<string, unknown>;
+  if (!num(r.x) || !num(r.y) || !num(r.zone) || !num(r.elapsedMs)) return null;
+  if (r.x < 0 || r.x > 1000 || r.y > 0 || r.y < -30000) return null;
+  if (!Number.isInteger(r.zone) || r.zone < 0 || r.zone > 5 || r.elapsedMs < 0 || r.elapsedMs > 1e9) return null;
+  return { x: r.x, y: r.y, zone: r.zone, elapsedMs: r.elapsedMs };
+}
 
 const timeOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
 
@@ -47,6 +59,7 @@ export function loadSave(storage: StorageLike): SaveData {
         skin: skin && skins.includes(skin) ? skin : 'classic',
       },
       best: { normal: timeOrNull(data.best?.normal), hardcore: timeOrNull(data.best?.hardcore) },
+      runs: { normal: parseRun(data.runs?.normal), hardcore: parseRun(data.runs?.hardcore) },
     };
   } catch {
     return base;
