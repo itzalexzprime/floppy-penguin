@@ -12,6 +12,10 @@ import {
   SNOW_FRICTION, aimArc, chargeToVelocity, doubleJumpVelocity, iceFriction, clampDt, MAX_CHARGE_MS, type Point,
 } from '../game/physics-params';
 import { drawPlatform } from '../art/platform-art';
+import { drawProp } from '../art/props';
+import { Backdrop } from '../art/backdrop';
+import { skyAt } from '../art/sky';
+import { SnowField, Spray } from '../art/particles';
 import { placeHud } from '../ui/hud';
 import { RunState, zoneIndexAt } from '../game/run-state';
 import { applyCompletion, writeSave } from '../save';
@@ -38,6 +42,11 @@ export class GameScene extends Phaser.Scene {
   private platformGfx = new Map<number, Phaser.GameObjects.Graphics>();
   private run!: RunState;
   private won = false;
+  private backdrop!: Backdrop;
+  private snow!: SnowField;
+  private spray!: Spray;
+  private cullables: { obj: Phaser.GameObjects.Graphics; y: number }[] = [];
+  private topY = 0;
 
   constructor() {
     super('Game');
@@ -47,6 +56,7 @@ export class GameScene extends Phaser.Scene {
     this.mode = data.mode ?? 'normal';
     this.crumbling = new Set();
     this.platformGfx = new Map();
+    this.cullables = [];
     this.charge = new ChargeInput();
     this.won = false;
     this.pointerId = null;
@@ -61,12 +71,21 @@ export class GameScene extends Phaser.Scene {
     const all = this.zones.flatMap((z) => z.platforms);
     all.forEach((p) => this.buildPlatform(p));
     const top = Math.min(...all.map((p) => p.y));
+    this.topY = top;
+    this.backdrop = new Backdrop(this, this.zones);
+    this.buildProps();
+    this.snow = new SnowField(this);
+    this.spray = new Spray(this);
     this.buildWalls(top);
 
     const save = loadSave(localStorage);
     this.penguin = new Penguin(this, LEVEL_WIDTH / 2, -PENGUIN_H, { skin: save.equipped.skin, hat: save.equipped.hat });
 
     this.run = new RunState(this.mode, this.zones, this.time.now);
+    this.penguin.on('land', (impact: number) => {
+      if (impact > 0.25) this.spray.emit(this.penguin.x, this.penguin.y + 12, Math.round(4 + impact * 8), 0, 2.2 + impact * 2);
+    });
+    this.penguin.on('jump', () => this.spray.emit(this.penguin.x, this.penguin.y + 12, 6, -this.penguin.facing, 2.4));
     this.aimGfx = this.add.graphics().setDepth(15);
     this.heightText = this.add.text(0, 0, '0 m', { fontFamily: FONT_DISPLAY_STACK, fontSize: '28px', color: hex(COLORS.ink) }).setDepth(50);
 
@@ -235,6 +254,11 @@ export class GameScene extends Phaser.Scene {
     this.heightText.setText(`${Math.max(0, Math.round(-this.penguin.y / PX_PER_METER))} m`);
     this.updateBackground();
     this.updateRun(now);
+    this.slideSpray(now);
+    this.backdrop.update(now, Phaser.Math.Clamp(-this.penguin.y / -this.topY, 0, 1));
+    this.snow.update(this.cameras.main, now, delta);
+    this.spray.update(delta);
+    this.cull();
     void time;
   }
 
@@ -287,10 +311,34 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateBackground(): void {
-    let sky = this.zones[0]!.palette.sky;
+    this.cameras.main.setBackgroundColor(hex(skyAt(this.zones, this.penguin.y)));
+  }
+
+  private buildProps(): void {
     for (const z of this.zones) {
-      if (this.penguin.y <= z.platforms[0]!.y + 100) sky = z.palette.sky;
+      for (const prop of z.props) {
+        const g = this.add.graphics().setDepth(6);
+        drawProp(g, prop.kind, prop.x, prop.y);
+        this.cullables.push({ obj: g, y: prop.y - 40 });
+      }
     }
-    this.cameras.main.setBackgroundColor(hex(sky));
+    for (const [id, g] of this.platformGfx) {
+      void id;
+      this.cullables.push({ obj: g, y: g.y });
+    }
+  }
+
+  private slideSpray(now: number): void {
+    const v = this.penguin.body.velocity;
+    if (this.penguin.grounded(now) && Math.abs(v.x) > 2.5 && Math.floor(now / 60) !== Math.floor((now - 16) / 60)) {
+      this.spray.emit(this.penguin.x - Math.sign(v.x) * 24, this.penguin.y + 12, 2, -Math.sign(v.x) * 0.4, 1.2);
+    }
+  }
+
+  private cull(): void {
+    const cam = this.cameras.main;
+    const half = cam.height / cam.zoom / 2 + 300;
+    const cy = cam.midPoint.y;
+    for (const c of this.cullables) c.obj.setVisible(Math.abs(c.y - cy) < half);
   }
 }
