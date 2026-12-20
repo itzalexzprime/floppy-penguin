@@ -16,22 +16,22 @@ type ZoneSpec = {
 };
 
 const SPECS: ZoneSpec[] = [
-  { id: 'foothills', seed: 11, count: 17, gap: [50, 120], rise: [70, 100], width: [190, 260],
+  { id: 'foothills', seed: 11, count: 47, gap: [50, 120], rise: [70, 100], width: [190, 260],
     kinds: { snow: 0.85, ice: 0.15 }, props: ['pine', 'drift', 'sign', 'igloo'],
     palette: { sky: 0xdcebfa, far: 0xc3cfee, mid: 0xa9b8e6, near: 0xdde6f7 } },
-  { id: 'shore', seed: 23, count: 18, gap: [60, 135], rise: [70, 105], width: [170, 240],
+  { id: 'shore', seed: 23, count: 50, gap: [60, 135], rise: [70, 105], width: [170, 240],
     kinds: { snow: 0.55, ice: 0.35, crumble: 0.1 }, props: ['seal', 'puffin', 'drift', 'sign'],
     palette: { sky: 0xd6eef2, far: 0xb9dbe6, mid: 0x9fc9dc, near: 0xdff2f5 } },
-  { id: 'caves', seed: 31, count: 18, gap: [70, 140], rise: [75, 105], width: [150, 220],
+  { id: 'caves', seed: 31, count: 50, gap: [70, 140], rise: [75, 105], width: [150, 220],
     kinds: { snow: 0.35, ice: 0.45, crumble: 0.2 }, props: ['crystal', 'drift', 'crystal'],
     palette: { sky: 0xc9c6ea, far: 0xb3aee0, mid: 0x9d97d4, near: 0xd9d5f2 } },
-  { id: 'ridge', seed: 47, count: 18, gap: [75, 145], rise: [70, 105], width: [140, 210],
+  { id: 'ridge', seed: 47, count: 50, gap: [75, 145], rise: [70, 105], width: [140, 210],
     kinds: { snow: 0.4, ice: 0.4, slope: 0.2 }, props: ['sign', 'puffin', 'drift'],
     palette: { sky: 0xe3e8f8, far: 0xc9d3f0, mid: 0xafbde8, near: 0xeef1fb }, gusts: true },
-  { id: 'crystal', seed: 59, count: 18, gap: [80, 150], rise: [75, 108], width: [130, 200],
+  { id: 'crystal', seed: 59, count: 50, gap: [80, 150], rise: [75, 108], width: [130, 200],
     kinds: { snow: 0.2, ice: 0.5, crumble: 0.2, slope: 0.1 }, props: ['crystal', 'drift'],
     palette: { sky: 0xe6d9f2, far: 0xd4c2ea, mid: 0xc1aadf, near: 0xf0e8f8 } },
-  { id: 'summit', seed: 71, count: 16, gap: [80, 155], rise: [75, 108], width: [130, 190],
+  { id: 'summit', seed: 71, count: 46, gap: [80, 155], rise: [75, 108], width: [130, 190],
     kinds: { snow: 0.35, ice: 0.4, crumble: 0.15, slope: 0.1 }, props: ['sign', 'crystal', 'drift'],
     palette: { sky: 0xffe8ec, far: 0xf6cfe0, mid: 0xe9b9d4, near: 0xfff3f6 } },
 ];

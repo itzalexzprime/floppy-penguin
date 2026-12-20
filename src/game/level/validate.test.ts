@@ -27,6 +27,14 @@ describe('level validation', () => {
     const top = Math.min(...zs.flatMap((z) => z.platforms.map((p) => p.y)));
     expect(top).toBeLessThan(-9000);
   });
+  it('is 600 to 700 metres tall in both modes (40 px per metre)', () => {
+    for (const mode of ['normal', 'hardcore'] as const) {
+      const top = Math.min(...getLevel(mode).flatMap((z) => z.platforms.map((p) => p.y)));
+      const metres = -top / 40;
+      expect(metres).toBeGreaterThanOrEqual(600);
+      expect(metres).toBeLessThanOrEqual(700);
+    }
+  });
   it('hardcore climbs the same number of platforms with larger gaps', () => {
     const n = getLevel('normal').flatMap((z) => z.platforms);
     const h = getLevel('hardcore').flatMap((z) => z.platforms);
