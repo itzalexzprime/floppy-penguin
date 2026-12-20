@@ -27,7 +27,7 @@ export class WinScene extends Phaser.Scene {
     panel.lineStyle(4, COLORS.ink, 1).strokeRoundedRect(cx - panelW / 2, cy - 190, panelW, 380, 28);
 
     this.add.text(cx, cy - 140, 'Summit reached', { fontFamily: FONT_DISPLAY_STACK, fontSize: '44px', color: hex(COLORS.ink) }).setOrigin(0.5);
-    this.add.text(cx, cy - 80, `${data.mode === 'hardcore' ? 'Hardcore' : 'Normal'} climb in ${formatTime(data.timeMs)}`, {
+    this.add.text(cx, cy - 80, `${data.mode === 'hardcore' ? 'Hardcore' : 'Normal'} ${data.coop ? 'team climb' : 'climb'} in ${formatTime(data.timeMs)}`, {
       fontFamily: FONT_BODY_STACK, fontSize: '24px', color: hex(COLORS.ink),
     }).setOrigin(0.5);
     const unlockText = data.unlocked.length > 0 ? `New: ${data.unlocked.join(', ')}` : 'Nothing new to unlock this time';
@@ -35,14 +35,16 @@ export class WinScene extends Phaser.Scene {
       fontFamily: FONT_BODY_STACK, fontSize: '20px', color: hex(COLORS.ink), align: 'center', wordWrap: { width: panelW - 60 },
     }).setOrigin(0.5);
 
-    this.button(cx, cy + 70, 'Climb again', () => {
-      this.scene.stop();
-      this.scene.start('Game', { mode: data.mode });
-    }, true);
-    this.button(cx, cy + 140, 'Back to menu', () => {
+    if (!data.coop) {
+      this.button(cx, cy + 70, 'Climb again', () => {
+        this.scene.stop();
+        this.scene.start('Game', { mode: data.mode });
+      }, true);
+    }
+    this.button(cx, cy + (data.coop ? 90 : 140), 'Back to menu', () => {
       this.scene.stop('Game');
       this.scene.start('Menu');
-    }, false);
+    }, data.coop === true);
   }
 
   private button(x: number, y: number, label: string, onClick: () => void, primary: boolean): void {

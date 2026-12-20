@@ -28,6 +28,13 @@ export default {
       return new Response('Could not make a room', { status: 503, headers: cors });
     }
 
+    const existsMatch = /^\/room\/([A-Za-z]{4})\/exists$/.exec(url.pathname);
+    if (existsMatch) {
+      const code = existsMatch[1]!.toUpperCase();
+      const found = isRoomCode(code) && (await env.ROOMS.getByName(code).exists());
+      return new Response(found ? 'yes' : 'no', { status: found ? 200 : 404, headers: cors });
+    }
+
     const match = /^\/room\/([A-Za-z]{4})$/.exec(url.pathname);
     if (match) {
       const code = match[1]!.toUpperCase();

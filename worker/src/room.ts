@@ -19,6 +19,10 @@ export class Room extends DurableObject<Env> {
     return true;
   }
 
+  async exists(): Promise<boolean> {
+    return (await this.ctx.storage.get('created')) !== undefined;
+  }
+
   async fetch(request: Request): Promise<Response> {
     if (!(await this.ctx.storage.get('created'))) return new Response('No such room', { status: 404 });
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected websocket', { status: 426 });
@@ -57,7 +61,7 @@ export class Room extends DurableObject<Env> {
   private handleJoin(ws: WebSocket, msg: ClientMsg): void {
     if (msg.t !== 'join') return this.send(ws, { t: 'error', code: 'bad-msg' });
     const id = crypto.randomUUID().slice(0, 8);
-    const res = this.state.join(id, msg.name);
+    const res = this.state.join(id, msg.name, { skin: msg.skin, hat: msg.hat });
     if (!res.ok) {
       this.send(ws, { t: 'error', code: res.code });
       ws.close(1008, 'room unavailable');

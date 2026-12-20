@@ -7,10 +7,12 @@ export type TextInput = {
 };
 
 /** A real DOM input floated over the canvas, so phone keyboards, paste and IME all work. */
-export function createTextInput(initial: string, placeholder: string, onEnter: () => void): TextInput {
+export type TextInputOpts = { maxLength?: number; uppercase?: boolean };
+
+export function createTextInput(initial: string, placeholder: string, onEnter: () => void, opts: TextInputOpts = {}): TextInput {
   const el = document.createElement('input');
   el.type = 'text';
-  el.maxLength = 16;
+  el.maxLength = opts.maxLength ?? 16;
   el.autocomplete = 'off';
   el.spellcheck = false;
   el.placeholder = placeholder;
@@ -37,6 +39,11 @@ export function createTextInput(initial: string, placeholder: string, onEnter: (
     if (e.key === 'Enter') onEnter();
   });
   el.addEventListener('keyup', (e) => e.stopPropagation());
+  if (opts.uppercase) {
+    el.style.textTransform = 'uppercase';
+    el.style.letterSpacing = '0.3em';
+    el.addEventListener('input', () => { el.value = el.value.toUpperCase(); });
+  }
   document.body.appendChild(el);
   return {
     value: () => el.value,

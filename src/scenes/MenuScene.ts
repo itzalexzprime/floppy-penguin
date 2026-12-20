@@ -7,8 +7,14 @@ import { formatTime } from './WinScene';
 import { unlockAudio } from '../audio/hub';
 
 export class MenuScene extends Phaser.Scene {
+  private notice = '';
+
   constructor() {
     super('Menu');
+  }
+
+  init(data: { notice?: string }): void {
+    this.notice = data?.notice ?? '';
   }
 
   create(): void {
@@ -49,7 +55,10 @@ export class MenuScene extends Phaser.Scene {
     const bestLine = [b.normal ? `Normal ${formatTime(b.normal)}` : null, b.hardcore ? `Hardcore ${formatTime(b.hardcore)}` : null].filter(Boolean).join('   ');
     if (bestLine) this.add.text(colX, y + 6, `Best: ${bestLine}`, { fontFamily: FONT_BODY_STACK, fontSize: '18px', color: hex(COLORS.ink) }).setOrigin(0.5);
 
-    onResizeRestart(this);
+    if (this.notice) {
+      this.add.text(cx, 28, this.notice, { fontFamily: FONT_BODY_STACK, fontSize: '20px', color: hex(COLORS.ink), backgroundColor: '#FFE8A3', padding: { x: 16, y: 8 } }).setOrigin(0.5, 0);
+    }
+    onResizeRestart(this, { notice: this.notice });
   }
 
   private play(mode: 'normal' | 'hardcore'): void {

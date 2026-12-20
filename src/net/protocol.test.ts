@@ -3,7 +3,11 @@ import { parseClientMsg, makeRoomCode, isRoomCode, MAX_MSG_BYTES } from './proto
 
 describe('parseClientMsg', () => {
   it('accepts a valid join and sanitizes the name', () => {
-    expect(parseClientMsg('{"t":"join","name":"  Pip  "}')).toEqual({ t: 'join', name: 'Pip' });
+    expect(parseClientMsg('{"t":"join","name":"  Pip  "}')).toEqual({ t: 'join', name: 'Pip', skin: 'classic', hat: null });
+  });
+  it('keeps a valid look and drops invalid ones', () => {
+    expect(parseClientMsg('{"t":"join","name":"Pip","skin":"golden","hat":"crown"}')).toEqual({ t: 'join', name: 'Pip', skin: 'golden', hat: 'crown' });
+    expect(parseClientMsg('{"t":"join","name":"Pip","skin":"rainbow","hat":"tophat"}')).toEqual({ t: 'join', name: 'Pip', skin: 'classic', hat: null });
   });
   it('rejects a join whose name is empty after cleaning', () => {
     expect(parseClientMsg('{"t":"join","name":"   "}')).toBeNull();

@@ -1,4 +1,7 @@
 import type { PlayerInfo } from '../../src/net/protocol';
+import type { HatId, SkinId } from '../../src/save/types';
+
+export type Look = { skin: SkinId; hat: HatId | null };
 
 export type Mode = 'normal' | 'hardcore';
 type JoinResult = { ok: true; peer: PlayerInfo } | { ok: false; code: 'full' };
@@ -22,11 +25,11 @@ export class RoomState {
     return this.peers.find((p) => p.host)?.id ?? null;
   }
 
-  join(id: string, name: string): JoinResult {
+  join(id: string, name: string, look: Look = { skin: 'classic', hat: null }): JoinResult {
     if (this.started || this.peers.length >= MAX_PLAYERS || this.peers.some((p) => p.id === id)) {
       return { ok: false, code: 'full' };
     }
-    const peer: PlayerInfo = { id, name, host: this.peers.length === 0 };
+    const peer: PlayerInfo = { id, name, host: this.peers.length === 0, skin: look.skin, hat: look.hat };
     this.peers.push(peer);
     return { ok: true, peer: { ...peer } };
   }

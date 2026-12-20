@@ -1,15 +1,17 @@
 import { sanitizeUsername } from '../save/username';
-import type { Mode } from '../save/types';
+import type { HatId, Mode, SkinId } from '../save/types';
 
 export const MAX_MSG_BYTES = 2048;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_CHARGE_MS = 2000;
+const SKINS: readonly SkinId[] = ['classic', 'mint', 'lilac', 'golden'];
+const HATS: readonly HatId[] = ['beanie', 'crown'];
 
-export type PlayerInfo = { id: string; name: string; host: boolean };
+export type PlayerInfo = { id: string; name: string; host: boolean; skin: SkinId; hat: HatId | null };
 export type Aim = { x: number; y: number };
 
 export type ClientMsg =
-  | { t: 'join'; name: string }
+  | { t: 'join'; name: string; skin: SkinId; hat: HatId | null }
   | { t: 'input'; seq: number; kind: 'jump' | 'double'; chargeMs: number; aim: Aim }
   | { t: 'settings'; mode: Mode; ropy: boolean }
   | { t: 'start' }
@@ -43,7 +45,9 @@ export function parseClientMsg(raw: string, limit = MAX_MSG_BYTES): ClientMsg | 
     case 'join': {
       if (typeof m.name !== 'string') return null;
       const name = sanitizeUsername(m.name);
-      return name ? { t: 'join', name } : null;
+      const skin = SKINS.find((s) => s === m.skin) ?? 'classic';
+      const hat = HATS.find((h) => h === m.hat) ?? null;
+      return name ? { t: 'join', name, skin, hat } : null;
     }
     case 'input': {
       const aim = m.aim;
