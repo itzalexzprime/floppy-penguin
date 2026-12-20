@@ -2,13 +2,15 @@ import { DurableObject } from 'cloudflare:workers';
 import { parseClientMsg, type ClientMsg, type ServerMsg } from '../../src/net/protocol';
 import { RoomState } from './room-state';
 
+const UNUSED_ROOM_MS = 10 * 60 * 1000;
+
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
 }
 
 /** One game room. Not hibernating: a room only lives while players are connected. */
 export class Room extends DurableObject<Env> {
-  private readonly state = new RoomState();
+  private state = new RoomState();
   private readonly ids = new Map<WebSocket, string>();
   private readonly sockets = new Map<string, WebSocket>();
 
@@ -16,7 +18,16 @@ export class Room extends DurableObject<Env> {
   async init(): Promise<boolean> {
     if (await this.ctx.storage.get('created')) return false;
     await this.ctx.storage.put('created', Date.now());
+    this.state = new RoomState();
+    this.ids.clear();
+    this.sockets.clear();
+    await this.ctx.storage.setAlarm(Date.now() + UNUSED_ROOM_MS);
     return true;
+  }
+
+  /** An unused room expires so abandoned codes do not pile up. */
+  async alarm(): Promise<void> {
+    if (this.sockets.size === 0) await this.ctx.storage.deleteAll();
   }
 
   async exists(): Promise<boolean> {

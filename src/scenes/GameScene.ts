@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { appStorage } from '../save/storage';
 import { COLORS, FONT_BODY_STACK, FONT_DISPLAY_STACK, hex } from '../theme';
 import type { Mode } from '../save/types';
 import { applyCompletion, loadSave, writeSave } from '../save';
@@ -30,6 +31,7 @@ export type CoopConfig = { net: NetClient; selfId: string; isHost: boolean; play
 export type GameData = { mode?: Mode; coop?: CoopConfig };
 
 const CRUMBLE_DELAY_MS = 400;
+const CRUMBLE_FALL_MS = 4000;
 const PX_PER_METER = 40;
 const SNAPSHOT_MS = 50;
 const SOLO_ID = 'me';
@@ -142,8 +144,14 @@ export class GameScene extends Phaser.Scene {
     this.bindInput();
     this.buildHud();
     this.bindNet();
-    this.events.on('checkpoint', () => getSfx()?.checkpoint());
-    this.events.on('summit', () => getSfx()?.summit());
+    const onCheckpoint = () => getSfx()?.checkpoint();
+    const onSummit = () => getSfx()?.summit();
+    this.events.on('checkpoint', onCheckpoint);
+    this.events.on('summit', onSummit);
+    this.events.once('shutdown', () => {
+      this.events.off('checkpoint', onCheckpoint);
+      this.events.off('summit', onSummit);
+    });
   }
 
   // ---- setup -------------------------------------------------------------
@@ -152,7 +160,7 @@ export class GameScene extends Phaser.Scene {
     const infos: Pick<PlayerInfo, 'id' | 'name' | 'skin' | 'hat'>[] = this.coop
       ? this.coop.players
       : (() => {
-          const s = loadSave(localStorage);
+          const s = loadSave(appStorage);
           return [{ id: SOLO_ID, name: '', skin: s.equipped.skin, hat: s.equipped.hat }];
         })();
     infos.forEach((info, i) => {
@@ -194,7 +202,7 @@ export class GameScene extends Phaser.Scene {
     this.hud.place(this.scale.width, this.scale.height);
     this.events.once('shutdown', () => { this.hud?.destroy(); this.hud = null; });
     this.input.keyboard!.on('keydown-ESC', () => this.pauseGame());
-    const seen = localStorage.getItem('fp1:tip') === '1';
+    const seen = appStorage.getItem('fp1:tip') === '1';
     if (!seen) {
       const touch = this.sys.game.device.input.touch;
       const msg = touch ? 'Drag back from anywhere, then let go to jump\nTap in the air for a second jump' : 'Hold Space or drag back, then release to jump\nPress again in the air for a second jump';
@@ -299,20 +307,37 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Crumbling never changes the body to dynamic (Phaser static bodies have infinite mass, so that
+   * produces NaN positions). The platform just stops colliding, falls visually, then grows back.
+   */
   private startCrumble(body: MatterJS.BodyType, announce: boolean): void {
     if (this.crumbling.has(body.id)) return;
     this.crumbling.add(body.id);
     if (announce && this.coop?.isHost) {
       this.coop.net.send({ t: 'event', name: 'crumble', data: { i: this.platformIndex.get(body.id) } });
     }
+    const home = { x: body.position.x, y: body.position.y, angle: body.angle };
+    const mask = body.collisionFilter.mask;
+    const g = this.platformGfx.get(body.id);
+    if (g) this.tweens.add({ targets: g, x: { from: home.x - 2, to: home.x + 2 }, duration: 50, yoyo: true, repeat: 3 });
     this.time.delayedCall(CRUMBLE_DELAY_MS, () => {
-      this.matter.body.setStatic(body, false);
-      this.time.delayedCall(3500, () => {
-        this.platformGfx.get(body.id)?.destroy();
-        this.platformGfx.delete(body.id);
-        this.matter.world.remove(body);
-      });
+      body.collisionFilter.mask = 0;
+      if (g) this.tweens.add({ targets: g, y: home.y + 520, alpha: 0, rotation: home.angle + 0.25, duration: 900, ease: 'Quad.easeIn' });
+      this.time.delayedCall(CRUMBLE_FALL_MS, () => this.restoreCrumble(body, home, mask));
     });
+  }
+
+  /** A crumbled platform grows back so nobody is locked out of the climb. */
+  private restoreCrumble(body: MatterJS.BodyType, home: { x: number; y: number; angle: number }, mask: number): void {
+    body.collisionFilter.mask = mask;
+    const g = this.platformGfx.get(body.id);
+    if (g) {
+      this.tweens.killTweensOf(g);
+      g.setPosition(home.x, home.y).setRotation(home.angle).setAlpha(0);
+      this.tweens.add({ targets: g, alpha: 1, duration: 300 });
+    }
+    this.crumbling.delete(body.id);
   }
 
   /** Runs every physics step on the host: a rope only pulls, never pushes. */
@@ -335,7 +360,7 @@ export class GameScene extends Phaser.Scene {
     input.addPointer(1);
     input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       unlockAudio();
-      if (this.pointerId !== null || this.keyCharging) return;
+      if (this.pointerId !== null || this.keyCharging || this.scene.isActive('Pause')) return;
       this.pointerId = p.id;
       this.charge.begin({ x: p.x, y: p.y }, this.time.now);
     });
@@ -353,7 +378,7 @@ export class GameScene extends Phaser.Scene {
     const kb = input.keyboard!;
     this.keys = kb.addKeys({ left: 'LEFT', right: 'RIGHT', up: 'UP', down: 'DOWN', a: 'A', d: 'D', w: 'W', s: 'S' }) as typeof this.keys;
     kb.on('keydown-SPACE', (e: KeyboardEvent) => {
-      if (e.repeat || this.pointerId !== null) return;
+      if (e.repeat || this.pointerId !== null || this.scene.isActive('Pause')) return;
       unlockAudio();
       this.keyCharging = true;
       this.charge.begin({ x: 0, y: 0 }, this.time.now);
@@ -370,7 +395,11 @@ export class GameScene extends Phaser.Scene {
       this.keyCharging = false;
     };
     this.game.events.on(Phaser.Core.Events.HIDDEN, cancel);
-    this.events.once('shutdown', () => this.game.events.off(Phaser.Core.Events.HIDDEN, cancel));
+    this.game.events.on(Phaser.Core.Events.BLUR, cancel);
+    this.events.once('shutdown', () => {
+      this.game.events.off(Phaser.Core.Events.HIDDEN, cancel);
+      this.game.events.off(Phaser.Core.Events.BLUR, cancel);
+    });
   }
 
   private keyboardAim(): Point {
@@ -393,7 +422,7 @@ export class GameScene extends Phaser.Scene {
     if (this.tip) {
       this.tip.destroy();
       this.tip = null;
-      localStorage.setItem('fp1:tip', '1');
+      appStorage.setItem('fp1:tip', '1');
     }
     if (this.isGuest) {
       const kind = this.penguin.grounded(this.time.now) ? 'jump' : 'double';
@@ -419,11 +448,14 @@ export class GameScene extends Phaser.Scene {
     const net = this.coop?.net;
     if (!net) return;
     net.onMessage = (m) => this.onNet(m);
-    net.onClose = () => this.leaveToMenu('Lost the connection to the room');
+    net.onClose = () => {
+      if (!this.won) this.leaveToMenu('Lost the connection to the room');
+    };
     this.events.once('shutdown', () => net.close());
   }
 
   private onNet(m: ServerMsg): void {
+    if (this.won) return;
     if (m.t === 'host-left') return this.leaveToMenu('The host left the room');
     if (m.t === 'players') return this.onPlayersChanged(m.players);
     if (m.t !== 'relay') return;
@@ -655,9 +687,9 @@ export class GameScene extends Phaser.Scene {
     this.won = true;
     this.banner?.destroy();
     this.banner = null;
-    const before = loadSave(localStorage);
+    const before = loadSave(appStorage);
     const after = applyCompletion(before, this.mode, timeMs);
-    writeSave(localStorage, after);
+    writeSave(appStorage, after);
     const unlocked = [...after.hats.filter((h) => !before.hats.includes(h)), ...after.skins.filter((s2) => !before.skins.includes(s2))];
     this.events.emit('summit');
     const data: WinData = { mode: this.mode, timeMs, unlocked, coop: this.coop !== null };

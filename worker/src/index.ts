@@ -18,7 +18,8 @@ export default {
     if (origin && !cors['Access-Control-Allow-Origin']) return new Response('Origin not allowed', { status: 403 });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
-    if (url.pathname === '/room/new' && (request.method === 'POST' || request.method === 'GET')) {
+    if (url.pathname === '/room/new') {
+      if (request.method !== 'POST') return new Response('Use POST', { status: 405, headers: cors });
       for (let attempt = 0; attempt < 8; attempt++) {
         const code = makeRoomCode(Math.random);
         if (await env.ROOMS.getByName(code).init()) {

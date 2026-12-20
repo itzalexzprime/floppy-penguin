@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { appStorage } from '../save/storage';
 import { COLORS, FONT_BODY_STACK, FONT_DISPLAY_STACK, hex } from '../theme';
 import { loadSave } from '../save';
 import { addBody, addButton, addMenuBackdrop, addTitle } from '../ui/widgets';
@@ -24,6 +25,7 @@ export class LobbyScene extends Phaser.Scene {
   private ui: Phaser.GameObjects.GameObject[] = [];
   private resizeTimer: ReturnType<typeof setTimeout> | null = null;
   private startingGame = false;
+  private gone = false;
 
   constructor() {
     super('Lobby');
@@ -36,6 +38,7 @@ export class LobbyScene extends Phaser.Scene {
     this.busy = false;
     this.ui = [];
     this.startingGame = false;
+    this.gone = false;
   }
 
   create(): void {
@@ -46,6 +49,7 @@ export class LobbyScene extends Phaser.Scene {
     };
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => {
+      this.gone = true;
       this.scale.off('resize', onResize);
       if (this.resizeTimer) clearTimeout(this.resizeTimer);
       this.codeInput?.destroy();
@@ -175,9 +179,13 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private async enter(code: string): Promise<void> {
-    const save = loadSave(localStorage);
+    const save = loadSave(appStorage);
     const net = new NetClient();
     await net.connect(code, save.username, { skin: save.equipped.skin, hat: save.equipped.hat });
+    if (this.gone) {
+      net.close();
+      return;
+    }
     this.net = net;
     this.roomCode = code;
     net.onMessage = (m) => this.onNet(m);
@@ -199,6 +207,7 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private setStatus(text: string, busy: boolean): void {
+    if (this.gone) return;
     this.status = text;
     this.busy = busy;
     this.render();

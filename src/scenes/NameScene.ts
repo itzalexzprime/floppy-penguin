@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { appStorage } from '../save/storage';
 import { COLORS, FONT_BODY_STACK, hex } from '../theme';
 import { loadSave, rename, writeSave } from '../save';
 import { createTextInput, type TextInput } from '../ui/text-input';
@@ -24,7 +25,7 @@ export class NameScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const cx = width / 2;
     addMenuBackdrop(this);
-    const save = loadSave(localStorage);
+    const save = loadSave(appStorage);
 
     const peng = this.add.graphics().setPosition(cx, height * 0.2);
     drawPenguin(peng, { skin: save.equipped.skin, hat: save.equipped.hat }, { squashX: 2, squashY: 2, facing: 1, charge: 0 });
@@ -48,13 +49,13 @@ export class NameScene extends Phaser.Scene {
   }
 
   private submit(): void {
-    const next = rename(loadSave(localStorage), this.input$?.value() ?? '');
+    const next = rename(loadSave(appStorage), this.input$?.value() ?? '');
     if (!next) {
       this.error.setText('Enter a name');
       this.input$?.focus();
       return;
     }
-    writeSave(localStorage, next);
+    writeSave(appStorage, next);
     this.leave();
   }
 

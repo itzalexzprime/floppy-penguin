@@ -1,4 +1,5 @@
 import type { HatId, SaveData, SkinId } from './types';
+import { sanitizeUsername } from './username';
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -37,7 +38,7 @@ export function loadSave(storage: StorageLike): SaveData {
     const skin = data.equipped?.skin;
     return {
       v: 1,
-      username: typeof data.username === 'string' ? data.username.slice(0, 16) : '',
+      username: typeof data.username === 'string' ? (sanitizeUsername(data.username) ?? '') : '',
       muted: data.muted === true,
       hats,
       skins,

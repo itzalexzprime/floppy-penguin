@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { appStorage } from '../save/storage';
 import { COLORS, FONT_BODY_STACK, hex } from '../theme';
 import { loadSave } from '../save';
 import { addBody, addButton, addMenuBackdrop, addTitle, onResizeRestart } from '../ui/widgets';
@@ -22,7 +23,7 @@ export class MenuScene extends Phaser.Scene {
     const cx = width / 2;
     const wide = width > height * 1.1;
     addMenuBackdrop(this);
-    const save = loadSave(localStorage);
+    const save = loadSave(appStorage);
 
     const heroX = wide ? width * 0.28 : cx;
     const heroY = wide ? height * 0.42 : height * 0.2;

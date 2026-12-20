@@ -14,7 +14,7 @@ export class PauseScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const cx = width / 2;
     const cy = height / 2;
-    this.add.rectangle(cx, cy, width, height, COLORS.ink, 0.45);
+    this.add.rectangle(cx, cy, width, height, COLORS.ink, 0.45).setInteractive();
     const w = Math.min(420, width - 40);
     const panelH = data.coop ? 280 : 340;
     const g = this.add.graphics();

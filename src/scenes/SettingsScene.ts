@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { appStorage } from '../save/storage';
 import { loadSave } from '../save';
 import { addBody, addButton, addMenuBackdrop, addTitle, onResizeRestart } from '../ui/widgets';
 import { isMuted, setMuted, unlockAudio } from '../audio/hub';
@@ -12,7 +13,7 @@ export class SettingsScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const cx = width / 2;
     addMenuBackdrop(this);
-    const save = loadSave(localStorage);
+    const save = loadSave(appStorage);
     addTitle(this, cx, height * 0.16, 'Settings', 48);
     const bw = Math.min(340, width - 48);
 

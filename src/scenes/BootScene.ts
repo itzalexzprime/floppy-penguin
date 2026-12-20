@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { appStorage } from '../save/storage';
 import { loadSave } from '../save';
 
 export class BootScene extends Phaser.Scene {
@@ -6,7 +7,7 @@ export class BootScene extends Phaser.Scene {
     super('Boot');
   }
   create(): void {
-    const hasName = loadSave(localStorage).username !== '';
+    const hasName = loadSave(appStorage).username !== '';
     this.scene.start(hasName ? 'Menu' : 'Name');
   }
 }

@@ -1,8 +1,9 @@
 import { Sfx } from './synth';
+import { appStorage } from '../save/storage';
 import { loadSave, writeSave } from '../save';
 
 let sfx: Sfx | null = null;
-let muted = loadSave(localStorage).muted;
+let muted = loadSave(appStorage).muted;
 
 export function isMuted(): boolean {
   return muted;
@@ -10,7 +11,7 @@ export function isMuted(): boolean {
 
 export function setMuted(value: boolean): void {
   muted = value;
-  writeSave(localStorage, { ...loadSave(localStorage), muted: value });
+  writeSave(appStorage, { ...loadSave(appStorage), muted: value });
 }
 
 /** Creates the audio engine on the first user gesture (browsers block it earlier). */

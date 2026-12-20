@@ -38,3 +38,12 @@ describe('save store', () => {
     expect(() => writeSave(bad, defaultSave())).not.toThrow();
   });
 });
+
+describe('stored username hygiene', () => {
+  it('cleans a hand-edited blank or padded name on load', () => {
+    const blank = JSON.stringify({ ...defaultSave(), username: '   ' });
+    expect(loadSave(mem(blank)).username).toBe('');
+    const padded = JSON.stringify({ ...defaultSave(), username: '  Pip\u0000  ' });
+    expect(loadSave(mem(padded)).username).toBe('Pip');
+  });
+});

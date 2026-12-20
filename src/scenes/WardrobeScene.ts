@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { appStorage } from '../save/storage';
 import { COLORS, FONT_BODY_STACK, hex } from '../theme';
 import { equipHat, equipSkin, loadSave, lockHint, writeSave, type HatId, type SkinId } from '../save';
 import { addBody, addButton, addMenuBackdrop, addTitle, onResizeRestart } from '../ui/widgets';
@@ -20,7 +21,7 @@ export class WardrobeScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const cx = width / 2;
     addMenuBackdrop(this);
-    const save = loadSave(localStorage);
+    const save = loadSave(appStorage);
     addTitle(this, cx, height * 0.09, 'Wardrobe', 44);
 
     const peng = this.add.graphics().setPosition(cx, height * 0.2);
@@ -36,7 +37,7 @@ export class WardrobeScene extends Phaser.Scene {
       const owned = hat.id === null || save.hats.includes(hat.id);
       const on = save.equipped.hat === hat.id;
       this.row(cx, y, bw, rowH - 8, hat.label, owned, on, owned ? '' : lockHint('hat'), () => {
-        writeSave(localStorage, equipHat(loadSave(localStorage), hat.id));
+        writeSave(appStorage, equipHat(loadSave(appStorage), hat.id));
         this.scene.restart();
       });
       y += rowH;
@@ -48,7 +49,7 @@ export class WardrobeScene extends Phaser.Scene {
       const owned = save.skins.includes(skin.id);
       const on = save.equipped.skin === skin.id;
       this.row(cx, y, bw, rowH - 8, skin.label, owned, on, owned ? '' : lockHint('skin'), () => {
-        writeSave(localStorage, equipSkin(loadSave(localStorage), skin.id));
+        writeSave(appStorage, equipSkin(loadSave(appStorage), skin.id));
         this.scene.restart();
       });
       y += rowH;
