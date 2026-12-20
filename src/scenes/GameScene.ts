@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLORS, FONT_DISPLAY_STACK, hex } from '../theme';
+import { COLORS, FONT_BODY_STACK, FONT_DISPLAY_STACK, hex } from '../theme';
 import type { Mode } from '../save/types';
 import { loadSave } from '../save';
 import { getLevel } from '../game/level/zones';
@@ -17,7 +17,8 @@ import { Backdrop } from '../art/backdrop';
 import { skyAt } from '../art/sky';
 import { SnowField, Spray } from '../art/particles';
 import { placeHud } from '../ui/hud';
-import { getSfx, unlockAudio } from '../audio/hub';
+import { getSfx, unlockAudio, isMuted, setMuted } from '../audio/hub';
+import { createHudButtons, orientationOf, type HudButtons } from '../ui/touch-hud';
 import { RunState, zoneIndexAt } from '../game/run-state';
 import { applyCompletion, writeSave } from '../save';
 import { summitPlatform } from '../game/level/zones';
@@ -49,6 +50,9 @@ export class GameScene extends Phaser.Scene {
   private cullables: { obj: Phaser.GameObjects.Graphics; y: number }[] = [];
   private topY = 0;
   private lastChargeTick = 0;
+  private hud: HudButtons | null = null;
+  private lastOrientation: 'portrait' | 'landscape' = 'landscape';
+  private tip: Phaser.GameObjects.Text | null = null;
 
   constructor() {
     super('Game');
@@ -107,6 +111,38 @@ export class GameScene extends Phaser.Scene {
 
     this.matter.world.on('collisionactive', this.onContact, this);
     this.bindInput();
+    this.buildHud();
+  }
+
+  private buildHud(): void {
+    this.hud = createHudButtons(
+      () => this.pauseGame(),
+      () => {
+        setMuted(!isMuted());
+        if (!isMuted()) unlockAudio();
+        this.hud?.setMuted(isMuted());
+      },
+      isMuted(),
+    );
+    this.hud.place(this.scale.width, this.scale.height);
+    this.events.once('shutdown', () => { this.hud?.destroy(); this.hud = null; });
+    this.input.keyboard!.on('keydown-ESC', () => this.pauseGame());
+    const seen = localStorage.getItem('fp1:tip') === '1';
+    if (!seen) {
+      const touch = this.sys.game.device.input.touch;
+      const msg = touch ? 'Drag back from anywhere, then let go to jump\nTap in the air for a second jump' : 'Hold Space or drag back, then release to jump\nPress again in the air for a second jump';
+      this.tip = this.add.text(0, 0, msg, { fontFamily: FONT_BODY_STACK, fontSize: '22px', color: hex(COLORS.ink), align: 'center', wordWrap: { width: Math.min(520, this.scale.width - 64) }, backgroundColor: '#FFFFFFDD', padding: { x: 16, y: 10 } }).setOrigin(0.5).setDepth(60);
+      this.layoutHud();
+    }
+  }
+
+  private pauseGame(): void {
+    if (this.won || this.scene.isPaused()) return;
+    this.charge.cancel();
+    this.pointerId = null;
+    this.keyCharging = false;
+    this.scene.pause();
+    this.scene.launch('Pause', { mode: this.mode });
   }
 
   private applyZoom(): void {
@@ -117,6 +153,15 @@ export class GameScene extends Phaser.Scene {
 
   private layoutHud(): void {
     if (this.heightText) placeHud(this, this.heightText, 24, 18);
+    if (this.tip) placeHud(this, this.tip, this.scale.width / 2, this.scale.height * 0.24);
+    this.hud?.place(this.scale.width, this.scale.height);
+    const o = orientationOf(this.scale.width, this.scale.height);
+    if (o !== this.lastOrientation) {
+      this.lastOrientation = o;
+      this.charge.cancel();
+      this.pointerId = null;
+      this.keyCharging = false;
+    }
   }
 
   private buildPlatform(p: Platform): void {
@@ -232,6 +277,11 @@ export class GameScene extends Phaser.Scene {
   private fire(): void {
     const res = this.charge.release(this.time.now);
     if (!res) return;
+    if (this.tip) {
+      this.tip.destroy();
+      this.tip = null;
+      localStorage.setItem('fp1:tip', '1');
+    }
     const aim = this.resolveAim(this.keyboardFlag(res.aim));
     if (this.penguin.grounded(this.time.now)) {
       this.penguin.jump(chargeToVelocity(res.chargeMs, aim));

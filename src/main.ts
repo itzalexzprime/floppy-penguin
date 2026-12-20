@@ -8,6 +8,7 @@ import { MenuScene } from './scenes/MenuScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { WardrobeScene } from './scenes/WardrobeScene';
 import { LobbyScene } from './scenes/LobbyScene';
+import { PauseScene } from './scenes/PauseScene';
 
 async function loadFonts(): Promise<void> {
   if (!('fonts' in document)) return;
@@ -24,7 +25,7 @@ async function start(): Promise<void> {
     backgroundColor: hex(COLORS.ice),
     scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
     physics: { default: 'matter', matter: { gravity: { x: 0, y: 1.2 } } },
-    scene: [BootScene, NameScene, MenuScene, SettingsScene, WardrobeScene, LobbyScene, GameScene, WinScene],
+    scene: [BootScene, NameScene, MenuScene, SettingsScene, WardrobeScene, LobbyScene, GameScene, WinScene, PauseScene],
   });
   if (import.meta.env.DEV) (window as unknown as { __fp: Phaser.Game }).__fp = game;
 }
