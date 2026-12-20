@@ -22,7 +22,6 @@ import { getSfx, unlockAudio, isMuted, setMuted } from '../audio/hub';
 import { createHudButtons, orientationOf, type HudButtons } from '../ui/touch-hud';
 import { RunState, zoneIndexAt } from '../game/run-state';
 import { ropeCurve, ropePairs, ropePull } from '../game/rope';
-import { predictLanding } from '../game/landing';
 import { Interpolator, type PlayerSnapshot } from '../net/interp';
 import type { NetClient } from '../net/client';
 import type { PlayerInfo, ServerMsg } from '../net/protocol';
@@ -68,7 +67,6 @@ export class GameScene extends Phaser.Scene {
   private spray!: Spray;
   private cullables: { obj: Phaser.GameObjects.Graphics; y: number }[] = [];
   private topY = 0;
-  private allPlatforms: Platform[] = [];
   private lastChargeTick = 0;
   private hud: HudButtons | null = null;
   private lastOrientation: 'portrait' | 'landscape' = 'landscape';
@@ -117,7 +115,6 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(hex(this.zones[0]!.palette.sky));
 
     const all = this.zones.flatMap((z) => z.platforms);
-    this.allPlatforms = all;
     all.forEach((p, i) => this.buildPlatform(p, i));
     const top = Math.min(...all.map((p) => p.y));
     this.topY = top;
@@ -584,7 +581,7 @@ export class GameScene extends Phaser.Scene {
         this.lastChargeTick = now;
         getSfx()?.charge(chargeFrac);
       }
-      if (this.penguin.grounded(now)) this.drawAimGuides(chargeFrac);
+      if (this.penguin.grounded(now)) this.drawAimArc(chargeFrac);
     }
 
     for (const p of this.players.values()) {
@@ -711,24 +708,13 @@ export class GameScene extends Phaser.Scene {
 
   // ---- visuals -----------------------------------------------------------
 
-  /** Normal shows the whole arc. Both modes show where the jump will come down. */
-  private drawAimGuides(chargeFrac: number): void {
+  /** The dotted arc shows where the jump goes. Both modes have it. */
+  private drawAimArc(chargeFrac: number): void {
     const aim = this.resolveAim(this.penguin, this.charge.aim());
     const v = chargeToVelocity(chargeFrac * MAX_CHARGE_MS, aim);
-    if (this.mode === 'normal') {
-      const pts = aimArc({ x: this.penguin.x, y: this.penguin.y }, v, 45);
-      this.aimGfx.fillStyle(COLORS.ink, 0.55);
-      for (let i = 3; i < pts.length; i += 3) this.aimGfx.fillCircle(pts[i]!.x, pts[i]!.y, 4);
-    }
-    const hit = predictLanding({ x: this.penguin.x, y: this.penguin.y }, v, this.allPlatforms);
-    if (!hit) return;
-    const g = this.aimGfx;
-    g.fillStyle(COLORS.pink, 0.9);
-    g.fillEllipse(hit.x, hit.y - 3, 52, 14);
-    g.lineStyle(3, COLORS.ink, 1);
-    g.strokeEllipse(hit.x, hit.y - 3, 52, 14);
-    g.fillStyle(COLORS.ink, 1);
-    g.fillTriangle(hit.x - 7, hit.y - 26, hit.x + 7, hit.y - 26, hit.x, hit.y - 12);
+    const pts = aimArc({ x: this.penguin.x, y: this.penguin.y }, v, 45);
+    this.aimGfx.fillStyle(COLORS.ink, 0.55);
+    for (let i = 3; i < pts.length; i += 3) this.aimGfx.fillCircle(pts[i]!.x, pts[i]!.y, 4);
   }
 
   private applyGusts(): void {
