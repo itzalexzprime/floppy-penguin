@@ -35,7 +35,7 @@ export function doubleJumpVelocity(aim: Point): Velocity {
 }
 
 export function iceFriction(mode: Mode): number {
-  return mode === 'hardcore' ? 0.004 : 0.02;
+  return mode === 'hardcore' ? 0.01 : 0.02;
 }
 
 export const SNOW_FRICTION = 0.5;

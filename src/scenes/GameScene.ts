@@ -10,9 +10,10 @@ import { ChargeInput } from '../game/input';
 import { Penguin, PENGUIN_H } from '../game/penguin';
 import { computeZoom } from '../game/viewport';
 import {
-  SNOW_FRICTION, aimArc, chargeToVelocity, doubleJumpVelocity, iceFriction, clampDt, MAX_CHARGE_MS, type Point,
+  aimArc, chargeToVelocity, doubleJumpVelocity, clampDt, MAX_CHARGE_MS, type Point,
 } from '../game/physics-params';
 import { drawPlatform } from '../art/platform-art';
+import { applySurface } from '../game/level/surface';
 import { drawProp } from '../art/props';
 import { Backdrop } from '../art/backdrop';
 import { skyAt } from '../art/sky';
@@ -247,15 +248,13 @@ export class GameScene extends Phaser.Scene {
   private buildPlatform(p: Platform, index: number): void {
     const cx = p.x + p.w / 2;
     const cy = p.y + p.h / 2;
-    const slippery = p.kind === 'ice' || p.kind === 'slope' || p.kind === 'crumble';
     const body = this.matter.add.rectangle(cx, cy, p.w, p.h, {
       isStatic: true,
       angle: p.angle ?? 0,
-      friction: slippery ? iceFriction(this.mode) : SNOW_FRICTION,
-      frictionStatic: slippery ? 0 : 0.8,
       restitution: 0,
       label: `plat:${p.kind}`,
     });
+    applySurface(body, p.kind, this.mode);
     const g = this.add.graphics().setPosition(cx, cy).setRotation(p.angle ?? 0).setDepth(5);
     drawPlatform(g, p);
     this.platformGfx.set(body.id, g);
@@ -267,8 +266,11 @@ export class GameScene extends Phaser.Scene {
     const h = -top + 3000;
     const cy = top / 2;
     const opts = { isStatic: true, friction: 0, frictionStatic: 0, restitution: 0.2, label: 'wall' };
-    this.matter.add.rectangle(-30, cy, 60, h, opts);
-    this.matter.add.rectangle(LEVEL_WIDTH + 30, cy, 60, h, opts);
+    for (const x of [-30, LEVEL_WIDTH + 30]) {
+      const wall = this.matter.add.rectangle(x, cy, 60, h, opts);
+      wall.friction = 0;
+      wall.frictionStatic = 0;
+    }
   }
 
   private buildProps(): void {
