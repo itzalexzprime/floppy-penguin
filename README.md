@@ -4,10 +4,10 @@ A 2D browser game. You are a penguin on its belly: charge, hop, and slide up an 
 
 ## Play
 
-- Hold and drag back (mouse or finger), then release to jump. The farther you hold, the harder you jump.
+- Hold the mouse or your finger and aim at where you want to go, then release to jump. The longer you hold, the harder you jump.
 - Keyboard: hold Space, steer with the arrow keys or A and D, release to jump.
 - Press again in the air for a second, smaller jump.
-- Normal mode has checkpoints and an aim arc. Hardcore has neither, with tighter gaps and slipperier ice.
+- Normal mode has checkpoints and an aim arc. Hardcore has no checkpoints and no arc, with tighter gaps and slipperier ice. Both show a pink marker where your jump will land.
 - Finish Normal to unlock 2 hats. Finish Hardcore to unlock the hats and 3 skins.
 - Co-op: create a room, share the 4-letter code, pick the mode, and optionally switch on Funny mode Ropy, where everyone is tied together.
 

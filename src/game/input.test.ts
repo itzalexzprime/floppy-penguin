@@ -13,11 +13,34 @@ describe('ChargeInput', () => {
     expect(c.release(500)).toBeNull();
     expect(c.charging).toBe(false);
   });
-  it('slingshot aim is the reversed drag vector', () => {
+  it('aim points from the penguin to the pointer', () => {
+    const c = new ChargeInput();
+    c.begin({ x: 100, y: 100 }, 0, { x: 100, y: 100 });
+    c.update({ x: 140, y: 70 });
+    expect(c.release(300)).toEqual({ chargeMs: 300, aim: { x: 40, y: -30 } });
+  });
+  it('dragging upward aims upward (the old slingshot flattened this to a tiny sideways hop)', () => {
+    const c = new ChargeInput();
+    c.begin({ x: 500, y: 600 }, 0, { x: 500, y: 600 });
+    c.update({ x: 500, y: 400 });
+    expect(c.release(100)?.aim).toEqual({ x: 0, y: -200 });
+  });
+  it('pressing away from the penguin aims at the press point at once', () => {
+    const c = new ChargeInput();
+    c.begin({ x: 300, y: 50 }, 0, { x: 100, y: 100 });
+    expect(c.release(10)?.aim).toEqual({ x: 200, y: -50 });
+  });
+  it('without a pivot the aim is measured from where you pressed', () => {
     const c = new ChargeInput();
     c.begin({ x: 100, y: 100 }, 0);
-    c.update({ x: 60, y: 130 });
-    expect(c.release(300)).toEqual({ chargeMs: 300, aim: { x: 40, y: -30 } });
+    c.update({ x: 130, y: 60 });
+    expect(c.release(10)?.aim).toEqual({ x: 30, y: -40 });
+  });
+  it('follows a moving penguin via setPivot', () => {
+    const c = new ChargeInput();
+    c.begin({ x: 300, y: 100 }, 0, { x: 100, y: 100 });
+    c.setPivot({ x: 200, y: 100 });
+    expect(c.aim()).toEqual({ x: 100, y: 0 });
   });
   it('tiny drags count as no aim', () => {
     const c = new ChargeInput();

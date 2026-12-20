@@ -19,6 +19,11 @@ describe('physics params', () => {
   it('flat or downward aim is lifted to an upward hop', () => {
     expect(chargeToVelocity(900, { x: 1, y: 0.5 }).vy).toBeLessThan(0);
   });
+  it('straight-down or straight-up-screen aims still give a full-strength hop', () => {
+    expect(mag(chargeToVelocity(900, { x: 0, y: 1 }))).toBeCloseTo(MAX_SPEED, 5);
+    expect(mag(chargeToVelocity(900, { x: 0, y: -1 }))).toBeCloseTo(MAX_SPEED, 5);
+    expect(mag(doubleJumpVelocity({ x: 0, y: 1 }))).toBeCloseTo(MAX_SPEED * 0.6, 5);
+  });
   it('double jump is 60% of full power', () => {
     expect(mag(doubleJumpVelocity({ x: 1, y: -1 }))).toBeCloseTo(MAX_SPEED * 0.6, 5);
   });

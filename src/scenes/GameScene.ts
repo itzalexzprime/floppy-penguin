@@ -22,6 +22,7 @@ import { getSfx, unlockAudio, isMuted, setMuted } from '../audio/hub';
 import { createHudButtons, orientationOf, type HudButtons } from '../ui/touch-hud';
 import { RunState, zoneIndexAt } from '../game/run-state';
 import { ropeCurve, ropePairs, ropePull } from '../game/rope';
+import { predictLanding } from '../game/landing';
 import { Interpolator, type PlayerSnapshot } from '../net/interp';
 import type { NetClient } from '../net/client';
 import type { PlayerInfo, ServerMsg } from '../net/protocol';
@@ -67,6 +68,7 @@ export class GameScene extends Phaser.Scene {
   private spray!: Spray;
   private cullables: { obj: Phaser.GameObjects.Graphics; y: number }[] = [];
   private topY = 0;
+  private allPlatforms: Platform[] = [];
   private lastChargeTick = 0;
   private hud: HudButtons | null = null;
   private lastOrientation: 'portrait' | 'landscape' = 'landscape';
@@ -115,6 +117,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(hex(this.zones[0]!.palette.sky));
 
     const all = this.zones.flatMap((z) => z.platforms);
+    this.allPlatforms = all;
     all.forEach((p, i) => this.buildPlatform(p, i));
     const top = Math.min(...all.map((p) => p.y));
     this.topY = top;
@@ -205,7 +208,7 @@ export class GameScene extends Phaser.Scene {
     const seen = appStorage.getItem('fp1:tip') === '1';
     if (!seen) {
       const touch = this.sys.game.device.input.touch;
-      const msg = touch ? 'Drag back from anywhere, then let go to jump\nTap in the air for a second jump' : 'Hold Space or drag back, then release to jump\nPress again in the air for a second jump';
+      const msg = touch ? 'Touch and hold where you want to go, then let go\nTap in the air for a second jump' : 'Hold the mouse (or Space) and aim, then release\nPress again in the air for a second jump';
       this.tip = this.add.text(0, 0, msg, { fontFamily: FONT_BODY_STACK, fontSize: '22px', color: hex(COLORS.ink), align: 'center', wordWrap: { width: Math.min(520, this.scale.width - 64) }, backgroundColor: '#FFFFFFDD', padding: { x: 16, y: 10 } }).setOrigin(0.5).setDepth(60);
       this.layoutHud();
     }
@@ -362,7 +365,7 @@ export class GameScene extends Phaser.Scene {
       unlockAudio();
       if (this.pointerId !== null || this.keyCharging || this.scene.isActive('Pause')) return;
       this.pointerId = p.id;
-      this.charge.begin({ x: p.x, y: p.y }, this.time.now);
+      this.charge.begin({ x: p.x, y: p.y }, this.time.now, this.penguinScreen());
     });
     input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (p.id === this.pointerId) this.charge.update({ x: p.x, y: p.y });
@@ -381,7 +384,7 @@ export class GameScene extends Phaser.Scene {
       if (e.repeat || this.pointerId !== null || this.scene.isActive('Pause')) return;
       unlockAudio();
       this.keyCharging = true;
-      this.charge.begin({ x: 0, y: 0 }, this.time.now);
+      this.charge.begin({ x: 0, y: 0 }, this.time.now, { x: 0, y: 0 });
     });
     kb.on('keyup-SPACE', () => {
       if (!this.keyCharging) return;
@@ -400,6 +403,15 @@ export class GameScene extends Phaser.Scene {
       this.game.events.off(Phaser.Core.Events.HIDDEN, cancel);
       this.game.events.off(Phaser.Core.Events.BLUR, cancel);
     });
+  }
+
+  /** Where the penguin is on screen, in the same pixels as pointer positions. */
+  private penguinScreen(): Point {
+    const cam = this.cameras.main;
+    return {
+      x: (this.penguin.x - cam.scrollX - cam.width / 2) * cam.zoom + cam.width / 2,
+      y: (this.penguin.y - cam.scrollY - cam.height / 2) * cam.zoom + cam.height / 2,
+    };
   }
 
   private keyboardAim(): Point {
@@ -562,16 +574,17 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.charge.charging) {
+      if (!this.keyCharging) this.charge.setPivot(this.penguinScreen());
       if (this.keyCharging) {
         const a = this.keyboardAim();
-        this.charge.update({ x: -a.x * 100, y: -a.y * 100 });
+        this.charge.update({ x: a.x * 100, y: a.y * 100 });
       }
       chargeFrac = Math.min(this.charge.chargeMs(now) / MAX_CHARGE_MS, 1);
       if (this.penguin.grounded(now) && now - this.lastChargeTick > 130 && chargeFrac < 1) {
         this.lastChargeTick = now;
         getSfx()?.charge(chargeFrac);
       }
-      if (this.mode === 'normal' && this.penguin.grounded(now)) this.drawAimArc(chargeFrac);
+      if (this.penguin.grounded(now)) this.drawAimGuides(chargeFrac);
     }
 
     for (const p of this.players.values()) {
@@ -698,12 +711,24 @@ export class GameScene extends Phaser.Scene {
 
   // ---- visuals -----------------------------------------------------------
 
-  private drawAimArc(chargeFrac: number): void {
+  /** Normal shows the whole arc. Both modes show where the jump will come down. */
+  private drawAimGuides(chargeFrac: number): void {
     const aim = this.resolveAim(this.penguin, this.charge.aim());
     const v = chargeToVelocity(chargeFrac * MAX_CHARGE_MS, aim);
-    const pts = aimArc({ x: this.penguin.x, y: this.penguin.y }, v, 45);
-    this.aimGfx.fillStyle(COLORS.ink, 0.55);
-    for (let i = 3; i < pts.length; i += 3) this.aimGfx.fillCircle(pts[i]!.x, pts[i]!.y, 4);
+    if (this.mode === 'normal') {
+      const pts = aimArc({ x: this.penguin.x, y: this.penguin.y }, v, 45);
+      this.aimGfx.fillStyle(COLORS.ink, 0.55);
+      for (let i = 3; i < pts.length; i += 3) this.aimGfx.fillCircle(pts[i]!.x, pts[i]!.y, 4);
+    }
+    const hit = predictLanding({ x: this.penguin.x, y: this.penguin.y }, v, this.allPlatforms);
+    if (!hit) return;
+    const g = this.aimGfx;
+    g.fillStyle(COLORS.pink, 0.9);
+    g.fillEllipse(hit.x, hit.y - 3, 52, 14);
+    g.lineStyle(3, COLORS.ink, 1);
+    g.strokeEllipse(hit.x, hit.y - 3, 52, 14);
+    g.fillStyle(COLORS.ink, 1);
+    g.fillTriangle(hit.x - 7, hit.y - 26, hit.x + 7, hit.y - 26, hit.x, hit.y - 12);
   }
 
   private applyGusts(): void {

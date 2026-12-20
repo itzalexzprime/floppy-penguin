@@ -16,8 +16,8 @@ function aimDirection(aim: Point): Point {
   const len = Math.hypot(aim.x, aim.y);
   let d = len === 0 ? { x: 0, y: -1 } : { x: aim.x / len, y: aim.y / len };
   if (d.y > -MIN_UP) {
-    const x = Math.sign(d.x) * Math.sqrt(1 - MIN_UP * MIN_UP);
-    d = { x: x || 0, y: -MIN_UP };
+    const side = Math.sign(d.x) || 1;
+    d = { x: side * Math.sqrt(1 - MIN_UP * MIN_UP), y: -MIN_UP };
   }
   return d;
 }
