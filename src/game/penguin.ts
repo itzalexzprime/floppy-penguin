@@ -2,8 +2,8 @@ import Phaser from 'phaser';
 import { drawPenguin, type PenguinLook } from '../art/penguin-art';
 import type { Velocity } from './physics-params';
 
-export const PENGUIN_W = 54;
-export const PENGUIN_H = 28;
+import { PENGUIN_W, PENGUIN_H } from './penguin-size';
+export { PENGUIN_W, PENGUIN_H };
 const GROUND_GRACE_MS = 90;
 
 /** The player's penguin: a Matter body plus a code-drawn, squashy sprite. */

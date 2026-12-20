@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLORS, FONT_DISPLAY, hex } from '../theme';
+import { COLORS, FONT_DISPLAY_STACK, hex } from '../theme';
 import type { Mode } from '../save/types';
 import { loadSave } from '../save';
 import { getLevel } from '../game/level/zones';
@@ -13,6 +13,10 @@ import {
 } from '../game/physics-params';
 import { drawPlatform } from '../art/platform-art';
 import { placeHud } from '../ui/hud';
+import { RunState, zoneIndexAt } from '../game/run-state';
+import { applyCompletion, writeSave } from '../save';
+import { summitPlatform } from '../game/level/zones';
+import type { WinData } from './WinScene';
 
 export type GameData = { mode?: Mode };
 
@@ -32,6 +36,8 @@ export class GameScene extends Phaser.Scene {
   private hazards: Hazard[] = [];
   private crumbling = new Set<number>();
   private platformGfx = new Map<number, Phaser.GameObjects.Graphics>();
+  private run!: RunState;
+  private won = false;
 
   constructor() {
     super('Game');
@@ -42,6 +48,7 @@ export class GameScene extends Phaser.Scene {
     this.crumbling = new Set();
     this.platformGfx = new Map();
     this.charge = new ChargeInput();
+    this.won = false;
     this.pointerId = null;
     this.keyCharging = false;
   }
@@ -59,8 +66,9 @@ export class GameScene extends Phaser.Scene {
     const save = loadSave(localStorage);
     this.penguin = new Penguin(this, LEVEL_WIDTH / 2, -PENGUIN_H, { skin: save.equipped.skin, hat: save.equipped.hat });
 
+    this.run = new RunState(this.mode, this.zones, this.time.now);
     this.aimGfx = this.add.graphics().setDepth(15);
-    this.heightText = this.add.text(0, 0, '0 m', { fontFamily: FONT_DISPLAY, fontSize: '28px', color: hex(COLORS.ink) }).setDepth(50);
+    this.heightText = this.add.text(0, 0, '0 m', { fontFamily: FONT_DISPLAY_STACK, fontSize: '28px', color: hex(COLORS.ink) }).setDepth(50);
 
     const cam = this.cameras.main;
     cam.setBounds(0, top - 900, LEVEL_WIDTH, -top + 900 + 300);
@@ -226,7 +234,38 @@ export class GameScene extends Phaser.Scene {
     this.applyGusts();
     this.heightText.setText(`${Math.max(0, Math.round(-this.penguin.y / PX_PER_METER))} m`);
     this.updateBackground();
+    this.updateRun(now);
     void time;
+  }
+
+  private updateRun(now: number): void {
+    if (this.won) return;
+    const idx = zoneIndexAt(this.zones, this.penguin.y);
+    if (this.penguin.grounded(now) && this.run.reachZone(idx)) this.events.emit('checkpoint', idx);
+    if (this.run.shouldRespawn(this.penguin.y)) this.respawn();
+    const s = summitPlatform(this.zones);
+    const onSummit = this.penguin.grounded(now) && this.penguin.x > s.x && this.penguin.x < s.x + s.w && this.penguin.y < s.y;
+    if (onSummit) this.finish(now);
+  }
+
+  private respawn(): void {
+    const p = this.run.respawnPoint();
+    this.cameras.main.flash(250, 242, 246, 252);
+    this.penguin.teleport(p.x, p.y);
+    this.events.emit('respawn');
+  }
+
+  private finish(now: number): void {
+    const result = this.run.onSummit(now);
+    if (!result) return;
+    this.won = true;
+    const before = loadSave(localStorage);
+    const after = applyCompletion(before, this.mode, result.timeMs);
+    writeSave(localStorage, after);
+    const unlocked = [...after.hats.filter((h) => !before.hats.includes(h)), ...after.skins.filter((s2) => !before.skins.includes(s2))];
+    this.events.emit('summit');
+    const data: WinData = { mode: this.mode, timeMs: result.timeMs, unlocked };
+    this.scene.launch('Win', data);
   }
 
   private drawAimArc(chargeFrac: number): void {

@@ -14,3 +14,6 @@ export const FONT_DISPLAY = 'Baloo 2';
 export const FONT_BODY = 'Nunito';
 
 export const hex = (n: number): string => '#' + n.toString(16).padStart(6, '0');
+
+export const FONT_DISPLAY_STACK = `"${FONT_DISPLAY}", "Trebuchet MS", system-ui, sans-serif`;
+export const FONT_BODY_STACK = `"${FONT_BODY}", system-ui, sans-serif`;
