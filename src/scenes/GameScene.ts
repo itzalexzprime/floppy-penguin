@@ -17,6 +17,7 @@ import { Backdrop } from '../art/backdrop';
 import { skyAt } from '../art/sky';
 import { SnowField, Spray } from '../art/particles';
 import { placeHud } from '../ui/hud';
+import { getSfx, unlockAudio } from '../audio/hub';
 import { RunState, zoneIndexAt } from '../game/run-state';
 import { applyCompletion, writeSave } from '../save';
 import { summitPlatform } from '../game/level/zones';
@@ -47,6 +48,7 @@ export class GameScene extends Phaser.Scene {
   private spray!: Spray;
   private cullables: { obj: Phaser.GameObjects.Graphics; y: number }[] = [];
   private topY = 0;
+  private lastChargeTick = 0;
 
   constructor() {
     super('Game');
@@ -83,9 +85,16 @@ export class GameScene extends Phaser.Scene {
 
     this.run = new RunState(this.mode, this.zones, this.time.now);
     this.penguin.on('land', (impact: number) => {
+      getSfx()?.land(impact);
       if (impact > 0.25) this.spray.emit(this.penguin.x, this.penguin.y + 12, Math.round(4 + impact * 8), 0, 2.2 + impact * 2);
     });
-    this.penguin.on('jump', () => this.spray.emit(this.penguin.x, this.penguin.y + 12, 6, -this.penguin.facing, 2.4));
+    this.penguin.on('double-jump', () => getSfx()?.jump());
+    this.events.on('checkpoint', () => getSfx()?.checkpoint());
+    this.events.on('summit', () => getSfx()?.summit());
+    this.penguin.on('jump', () => {
+      getSfx()?.jump();
+      this.spray.emit(this.penguin.x, this.penguin.y + 12, 6, -this.penguin.facing, 2.4);
+    });
     this.aimGfx = this.add.graphics().setDepth(15);
     this.heightText = this.add.text(0, 0, '0 m', { fontFamily: FONT_DISPLAY_STACK, fontSize: '28px', color: hex(COLORS.ink) }).setDepth(50);
 
@@ -167,6 +176,7 @@ export class GameScene extends Phaser.Scene {
     const input = this.input;
     input.addPointer(1);
     input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      unlockAudio();
       if (this.pointerId !== null || this.keyCharging) return;
       this.pointerId = p.id;
       this.charge.begin({ x: p.x, y: p.y }, this.time.now);
@@ -186,6 +196,7 @@ export class GameScene extends Phaser.Scene {
     this.keys = kb.addKeys({ left: 'LEFT', right: 'RIGHT', up: 'UP', down: 'DOWN', a: 'A', d: 'D', w: 'W', s: 'S' }) as typeof this.keys;
     kb.on('keydown-SPACE', (e: KeyboardEvent) => {
       if (e.repeat || this.pointerId !== null) return;
+      unlockAudio();
       this.keyCharging = true;
       this.charge.begin({ x: 0, y: 0 }, this.time.now);
     });
@@ -246,6 +257,10 @@ export class GameScene extends Phaser.Scene {
         this.charge.update({ x: -a.x * 100, y: -a.y * 100 });
       }
       chargeFrac = Math.min(this.charge.chargeMs(now) / MAX_CHARGE_MS, 1);
+      if (this.penguin.grounded(now) && now - this.lastChargeTick > 130 && chargeFrac < 1) {
+        this.lastChargeTick = now;
+        getSfx()?.charge(chargeFrac);
+      }
       if (this.mode === 'normal' && this.penguin.grounded(now)) this.drawAimArc(chargeFrac);
     }
 
@@ -331,6 +346,7 @@ export class GameScene extends Phaser.Scene {
   private slideSpray(now: number): void {
     const v = this.penguin.body.velocity;
     if (this.penguin.grounded(now) && Math.abs(v.x) > 2.5 && Math.floor(now / 60) !== Math.floor((now - 16) / 60)) {
+      getSfx()?.slide(Math.abs(v.x));
       this.spray.emit(this.penguin.x - Math.sign(v.x) * 24, this.penguin.y + 12, 2, -Math.sign(v.x) * 0.4, 1.2);
     }
   }
