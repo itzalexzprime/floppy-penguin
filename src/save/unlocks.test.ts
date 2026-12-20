@@ -25,3 +25,30 @@ describe('applyCompletion', () => {
     expect(JSON.stringify(base)).toBe(snapshot);
   });
 });
+
+import { equipHat, equipSkin, lockHint, rename } from './unlocks';
+
+describe('equipping', () => {
+  it('equips an unlocked hat and refuses a locked one', () => {
+    const unlocked = applyCompletion(defaultSave(), 'normal', 1);
+    expect(equipHat(unlocked, 'crown').equipped.hat).toBe('crown');
+    expect(equipHat(defaultSave(), 'crown').equipped.hat).toBeNull();
+  });
+  it('can remove the hat with null', () => {
+    const s = equipHat(applyCompletion(defaultSave(), 'normal', 1), 'beanie');
+    expect(equipHat(s, null).equipped.hat).toBeNull();
+  });
+  it('refuses locked skins, accepts classic', () => {
+    expect(equipSkin(defaultSave(), 'mint').equipped.skin).toBe('classic');
+    const hc = applyCompletion(defaultSave(), 'hardcore', 1);
+    expect(equipSkin(hc, 'golden').equipped.skin).toBe('golden');
+  });
+  it('explains how to unlock each item', () => {
+    expect(lockHint('hat')).toBe('Finish Normal to unlock');
+    expect(lockHint('skin')).toBe('Finish Hardcore to unlock');
+  });
+  it('renames with sanitizing and rejects empty', () => {
+    expect(rename(defaultSave(), '  Pip  ')?.username).toBe('Pip');
+    expect(rename(defaultSave(), '   ')).toBeNull();
+  });
+});
