@@ -1,5 +1,5 @@
-export const VIEW_MIN_W = 900;
-export const VIEW_MIN_H = 720;
+export const VIEW_MIN_W = 760;
+export const VIEW_MIN_H = 600;
 
 /** Zoom that always keeps a VIEW_MIN_W x VIEW_MIN_H slice of the world visible. */
 export function computeZoom(viewW: number, viewH: number): number {

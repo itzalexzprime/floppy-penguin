@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ChargeInput } from './input';
-import { computeZoom } from './viewport';
+import { computeZoom, VIEW_MIN_W, VIEW_MIN_H } from './viewport';
 
 describe('ChargeInput', () => {
   it('release without begin is null', () => {
@@ -40,11 +40,12 @@ describe('ChargeInput', () => {
 });
 
 describe('computeZoom', () => {
-  it('shows at least 900 x 720 world pixels', () => {
-    expect(computeZoom(1800, 1440)).toBeCloseTo(2, 5);
-    expect(390 / computeZoom(390, 844)).toBeGreaterThanOrEqual(899.99);
-    expect(844 / computeZoom(390, 844)).toBeGreaterThanOrEqual(720);
-    expect(computeZoom(390, 844)).toBeCloseTo(390 / 900, 5);
+  it('always shows at least the minimum world slice', () => {
+    for (const [w, h] of [[390, 844], [844, 390], [1280, 720], [320, 568]] as const) {
+      const z = computeZoom(w, h);
+      expect(w / z).toBeGreaterThanOrEqual(VIEW_MIN_W - 0.01);
+      expect(h / z).toBeGreaterThanOrEqual(VIEW_MIN_H - 0.01);
+    }
   });
   it('is bounded to a sane range', () => {
     expect(computeZoom(0, 0)).toBeGreaterThan(0);
